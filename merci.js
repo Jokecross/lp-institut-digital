@@ -30,25 +30,134 @@
     } catch(e){}
   }
 
-  /* ---------- Statut du paiement (si la base est branchée) ----------
-     Whop ne renvoie ici qu'après paiement ; la base le confirme quand le
-     webhook est passé. Sans réponse, on garde « Paiement confirmé ». */
-  var statut = $('#statut');
-  if (lead && SUPABASE_URL && SUPABASE_ANON_KEY){
-    var essais = 0;
-    (function verifier(){
-      fetch(SUPABASE_URL + '/rest/v1/rpc/paiement_confirme', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY },
-        body: JSON.stringify({ p_lead: lead })
-      }).then(function(r){ return r.ok ? r.json() : null; }).then(function(paye){
-        if (paye === true){ statut.className = 'pilule ok'; statut.textContent = 'Paiement confirmé'; return; }
-        if (paye === false){
-          statut.className = 'pilule attente'; statut.textContent = 'Paiement en cours de vérification';
-          if (++essais < 10) setTimeout(verifier, 3000);
-        }
-      }).catch(function(){});
-    })();
+  /* ---------- Paiement confirmé + réservation de l'appel de lancement ----------
+     La base dit si le paiement est passé (webhook Whop) et si un appel est
+     déjà réservé (rdv_etat). Les créneaux sont ceux où au moins un setter
+     est disponible (rdv_calendrier) ; rdv_reserver attribue l'appel. */
+  var statut = $('#statut'), resa = $('#resa'), choix = $('#resa-choix'), fait = $('#resa-fait');
+  var jours = $('#resa-jours'), heures = $('#resa-heures'), btnOk = $('#resa-ok'), msg = $('#resa-msg');
+  var tz = 'Europe/Paris';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch(e){}
+  function fmt(d, o){ return new Intl.DateTimeFormat('fr-FR', Object.assign({ timeZone: tz }, o)).format(d); }
+  function cleJour(d){ return fmt(d, { year: 'numeric', month: '2-digit', day: '2-digit' }); }
+  function heure(d){ return fmt(d, { hour: '2-digit', minute: '2-digit' }).replace(/^0/, '').replace(':', ' h '); }
+  function majuscule(t){ return t.charAt(0).toUpperCase() + t.slice(1); }
+  function dire(t, erreur){ msg.textContent = t || ''; msg.classList.toggle('err', !!erreur); }
+
+  function rpc(nom, corps){
+    return fetch(SUPABASE_URL + '/rest/v1/rpc/' + nom, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY },
+      body: JSON.stringify(corps || {})
+    }).then(function(r){
+      return r.json().catch(function(){ return null; }).then(function(j){
+        if (!r.ok) throw new Error((j && j.message) || 'Erreur ' + r.status);
+        return j;
+      });
+    });
+  }
+
+  var duree = 30, choisi = null, envoi = false, paye = false;
+
+  function montrerFait(debut, prenom){
+    var d = new Date(debut), f = new Date(d.getTime() + duree * 60000);
+    $('#resa-quand').textContent = majuscule(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })) + ' à ' + heure(d);
+    $('#resa-avec').textContent = (prenom ? 'Avec ' + prenom + ', coach de l\'Institut' : 'Avec un coach de l\'Institut') + ' · ' + duree + ' min';
+    var z = function(x){ return x.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); };
+    var titre = 'Appel de lancement · L\'Institut Digital', texte = 'Ton coach de l\'Institut t\'appelle sur le numéro que tu as donné. Garde ton téléphone près de toi.';
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Institut Digital//Appel//FR', 'BEGIN:VEVENT',
+      'UID:appel-' + lead + '@institut-digital', 'DTSTAMP:' + z(new Date()), 'DTSTART:' + z(d), 'DTEND:' + z(f),
+      'SUMMARY:' + titre, 'DESCRIPTION:' + texte,
+      'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:' + titre, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    $('#resa-ics').href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+    $('#resa-google').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(titre)
+      + '&dates=' + z(d) + '/' + z(f) + '&details=' + encodeURIComponent(texte);
+    choix.hidden = true; fait.hidden = false;
+  }
+
+  function dessinerHeures(liste){
+    heures.innerHTML = '';
+    liste.forEach(function(d){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'resa-heure'; b.textContent = fmt(d, { hour: '2-digit', minute: '2-digit' });
+      b.setAttribute('aria-pressed', choisi && choisi.getTime() === d.getTime() ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        choisi = d;
+        $$('.resa-heure', heures).forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        btnOk.disabled = !paye;
+        $('span', btnOk).textContent = 'Réserver ' + fmt(d, { weekday: 'short', day: 'numeric' }) + ' à ' + heure(d);
+        dire(paye ? '' : 'On attend encore la confirmation de ton paiement, ça ne prend qu\'un instant…');
+      });
+      heures.appendChild(b);
+    });
+  }
+
+  function chargerCreneaux(){
+    dire('Chargement des créneaux…');
+    return rpc('rdv_calendrier').then(function(c){
+      duree = (c && c.duree) || duree; $('#resa-duree').textContent = duree;
+      var liste = ((c && c.creneaux) || []).map(function(t){ return new Date(t); });
+      jours.innerHTML = ''; heures.innerHTML = ''; choisi = null; btnOk.disabled = true;
+      $('span', btnOk).textContent = 'Choisis un créneau';
+      if (!liste.length){
+        jours.hidden = heures.hidden = btnOk.hidden = true; $('#resa-tz').textContent = '';
+        dire('Aucun créneau libre pour le moment. Pas d\'inquiétude : un membre de l\'équipe te contacte sur WhatsApp pour caler ton appel.');
+        return;
+      }
+      jours.hidden = heures.hidden = btnOk.hidden = false;
+      var parJour = {}, ordre = [];
+      liste.forEach(function(d){ var k = cleJour(d); if (!parJour[k]){ parJour[k] = []; ordre.push(k); } parJour[k].push(d); });
+      ordre.forEach(function(k, i){
+        var d0 = parJour[k][0], b = document.createElement('button');
+        b.type = 'button'; b.className = 'resa-jour'; b.setAttribute('role', 'tab');
+        b.innerHTML = '<small>' + fmt(d0, { weekday: 'short' }).replace('.', '') + '</small><b>' + fmt(d0, { day: 'numeric' }) + '</b><small>' + fmt(d0, { month: 'short' }).replace('.', '') + '</small>';
+        b.addEventListener('click', function(){
+          $$('.resa-jour', jours).forEach(function(x){ x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+          dessinerHeures(parJour[k]);
+        });
+        b.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+        jours.appendChild(b);
+      });
+      dessinerHeures(parJour[ordre[0]]);
+      $('#resa-tz').textContent = 'Heures affichées à ton heure locale (' + tz.replace('_', ' ') + ').';
+      dire(paye ? '' : 'On attend encore la confirmation de ton paiement, ça ne prend qu\'un instant…');
+    }).catch(function(){ dire('Impossible de charger les créneaux. Recharge la page dans un instant.', true); });
+  }
+
+  btnOk.addEventListener('click', function(){
+    if (!choisi || envoi || !paye) return;
+    envoi = true; btnOk.disabled = true; dire('Réservation en cours…');
+    rpc('rdv_reserver', { p_lead: lead, p_debut: choisi.toISOString() }).then(function(r){
+      try { sessionStorage.setItem('institut_rdv', JSON.stringify({ lead: lead, debut: r.debut, prenom: r.prenom })); } catch(e){}
+      montrerFait(r.debut, r.prenom);
+    }).catch(function(e){
+      envoi = false;
+      if (/déjà réservé/.test(e.message)) return verifierEtat();
+      dire(e.message, true);
+      chargerCreneaux().then(function(){ dire(e.message, true); });
+    });
+  });
+
+  var essais = 0, creneauxCharges = false;
+  function verifierEtat(){
+    return rpc('rdv_etat', { p_lead: lead }).then(function(e){
+      if (!e){ resa.hidden = true; return; }
+      duree = e.duree || duree;
+      if (e.rdv_at && new Date(e.rdv_at) > new Date(Date.now() - 3600000)) return montrerFait(e.rdv_at, e.prenom);
+      paye = !!e.paye;
+      statut.className = paye ? 'pilule ok' : 'pilule attente';
+      statut.textContent = paye ? 'Paiement confirmé' : 'Paiement en cours de vérification';
+      if (!creneauxCharges){ creneauxCharges = true; chargerCreneaux(); }
+      else if (choisi){ btnOk.disabled = !paye; dire(paye ? '' : msg.textContent); }
+      if (!paye && ++essais < 40) setTimeout(verifierEtat, 3000);
+      if (!paye && essais >= 40) dire('Ton paiement n\'est pas encore confirmé. Recharge la page dans quelques minutes, ou écris-nous sur WhatsApp.', true);
+    }).catch(function(){ resa.hidden = true; });
+  }
+
+  if (lead && SUPABASE_URL && SUPABASE_ANON_KEY) verifierEtat();
+  else {   // sans lien de paiement : pas de calendrier, l'équipe recontacte
+    resa.hidden = true;
+    $('.m-note').innerHTML = 'Un membre de l\'équipe de l\'Institut va te recontacter pour caler ton appel de lancement.<strong>Réponds, même si le numéro te semble inconnu. C\'est bien nous.</strong>';
   }
 
   /* ---------- Vidéo de bienvenue ---------- */
@@ -57,19 +166,6 @@
     var v = $('video', bv); v.src = VIDEO_MERCI + '#t=0.5'; bv.hidden = false;
     v.addEventListener('loadedmetadata', function(){ if (v.videoHeight > v.videoWidth) bv.classList.add('vertical'); });
   }
-
-  /* ---------- Compte à rebours de 24 h (gardé si la page est rechargée) ---------- */
-  var cleFin = 'institut_rebours_24h', fin = 0;
-  try { fin = +sessionStorage.getItem(cleFin) || 0; } catch(e){}
-  if (!fin || fin < Date.now() - 3600000){ fin = Date.now() + 86400000; try { sessionStorage.setItem(cleFin, fin); } catch(e){} }
-  var reb = $('#rebours'), rebT = $('#rebours-t');
-  (function tic(){
-    var s = Math.max(0, Math.round((fin - Date.now()) / 1000));
-    if (s <= 0){ reb.classList.add('fini'); $('small', reb).textContent = 'Ton coach t\'appelle très bientôt'; rebT.textContent = 'Garde ton téléphone près de toi'; return; }
-    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
-    rebT.textContent = (h < 10 ? '0' : '') + h + ' : ' + (m < 10 ? '0' : '') + m + ' : ' + (r < 10 ? '0' : '') + r;
-    setTimeout(tic, 1000);
-  })();
 
   /* ---------- Témoignages vidéo ---------- */
   var LIRE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';

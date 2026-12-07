@@ -8,6 +8,6 @@ Page statique sans build (HTML + CSS + JS), sur le modèle de nos pages clients.
 - `page.js` / `merci.js` — comportement
 
 Parcours : bouton → fenêtre (prénom, e-mail, WhatsApp, case de confirmation, code promo) →
-lead enregistré dans Supabase (opt-in) → paiement Whop intégré (14,99 €, `metadata.lead_id`) → `merci.html?lead=…`.
+lead enregistré dans Supabase (opt-in) → paiement Whop intégré (14,99 €, `metadata.lead_id`) → `merci.html?lead=…`, où la personne réserve son appel de lancement (fonctions `rdv_etat`, `rdv_calendrier`, `rdv_reserver` de la base du CRM).
 
 Aperçu : `python3 -m http.server 8260 --bind 127.0.0.1` puis http://127.0.0.1:8260

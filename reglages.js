@@ -18,8 +18,8 @@ var WHOP_PLAN_ID = '';
    Jamais la clé service_role ici. Vide = le lead n'est pas enregistré
    (le paiement reste possible) et la console le signale.
    [À FOURNIR : projet Supabase du CRM de l'Institut] */
-var SUPABASE_URL      = '';
-var SUPABASE_ANON_KEY = '';
+var SUPABASE_URL      = 'https://weqlmkkljbgululilhof.supabase.co';
+var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlcWxta2tsamJndWx1bGlsaG9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NzcwOTcsImV4cCI6MjExMjI1MzA5N30.2wIIppWLgXjCdKBq9J7CW8aodmDFoWxKZoMqA-mOb5Y';
 
 /* Chaque lead part avec cette source. */
 var SOURCE = 'institut-digital';
