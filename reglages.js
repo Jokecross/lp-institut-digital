@@ -1,0 +1,44 @@
+/* ============================================================
+   RÉGLAGES — L'Institut Digital. Tout ce qui reste à brancher est ici.
+   Lu par index.html (la page) et merci.html (la confirmation).
+   ============================================================ */
+
+/* Le prix affiché partout (boutons, bloc prix, fenêtre, FAQ, barre mobile).
+   Il doit être celui du plan Whop ci-dessous. */
+var PRIX = '14,99 €';
+
+/* Paiement : plan Whop à 14,99 € (paiement unique).
+   L'ancien plan à 19,99 € (plan_Bipf1NAxdTZAK) ne doit PAS être remis ici.
+   Vide = la fenêtre enregistre le lead puis affiche « paiement bientôt disponible ».
+   [À FOURNIR : identifiant plan_… du plan Whop à 14,99 €] */
+var WHOP_PLAN_ID = '';
+
+/* Enregistrement des leads : table `leads` du projet Supabase du CRM.
+   La clé anon est PUBLIQUE par conception (RLS : insertion seule).
+   Jamais la clé service_role ici. Vide = le lead n'est pas enregistré
+   (le paiement reste possible) et la console le signale.
+   [À FOURNIR : projet Supabase du CRM de l'Institut] */
+var SUPABASE_URL      = '';
+var SUPABASE_ANON_KEY = '';
+
+/* Chaque lead part avec cette source. */
+var SOURCE = 'institut-digital';
+
+/* La vidéo de présentation (verticale 9:16) et son image d'attente.
+   Nouvelle vidéo = nouveau nom de fichier (cache de 7 jours). */
+var VSL = { fichier: 'videos/vsl-institut-01.mp4', affiche: 'img/vsl-affiche-01.webp' };
+
+/* Pixels : vides = rien n'est chargé.
+   Meta : PageView, InitiateCheckout à l'étape paiement, Purchase sur merci.html.
+   [À FOURNIR : ID du pixel Meta / TikTok] */
+var PIXELS = { meta: '', tiktok: '' };
+
+/* Pages légales. [À FOURNIR : contenu de legal.html] */
+var LIENS = { mentions: 'legal.html#mentions', cgv: 'legal.html#cgv', confidentialite: 'legal.html#confidentialite' };
+
+/* Page de confirmation après paiement. */
+var URL_MERCI = 'merci.html';
+
+/* Vidéo de bienvenue sur merci.html (MP4, 16:9 ou 9:16). Vide = bloc masqué.
+   [À FOURNIR si souhaité] */
+var VIDEO_MERCI = '';
