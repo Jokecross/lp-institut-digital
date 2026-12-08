@@ -5,13 +5,13 @@
 
 /* Le prix affiché partout (boutons, bloc prix, fenêtre, FAQ, barre mobile).
    Il doit être celui du plan Whop ci-dessous. */
-var PRIX = '15 €';
+var PRIX = '19,99 €';
 
-/* Paiement : plan Whop à 15 € (paiement unique).
-   L'ancien plan à 19,99 € (plan_Bipf1NAxdTZAK) ne doit PAS être remis ici.
+/* Paiement : plan Whop à 19,99 € (paiement unique).
+   Le plan à 19,99 € (plan_wi9MoNXWyeYN9) n'est plus utilisé (choix de Martin, 08/12).
    Vide = la fenêtre enregistre le lead puis affiche « paiement bientôt disponible ».
    Plan « Offre IA » du compte Whop ScaleX (fourni par Martin le 08/12). */
-var WHOP_PLAN_ID = 'plan_wi9MoNXWyeYN9';
+var WHOP_PLAN_ID = 'plan_Bipf1NAxdTZAK';
 
 /* Enregistrement des leads : table `leads` du projet Supabase du CRM.
    La clé anon est PUBLIQUE par conception (RLS : insertion seule).
