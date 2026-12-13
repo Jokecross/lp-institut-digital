@@ -37,8 +37,28 @@
     if (garde && garde.t > Date.now() - 30 * 864e5) suivi = garde.v || {};
     var neuf = false;
     CLES.forEach(function(k){ var v = qs.get(k); if (v){ suivi[k] = v.slice(0, 200); neuf = true; } });
+    // Lien court : /tiktok, /prenom-influ… vaut ?ref=… (vercel.json sert la même page).
+    var court = location.pathname.match(/^\/([A-Za-z0-9_-]{1,40})\/?$/);
+    if (!qs.get('ref') && court && !/^(index|merci|legal)$/i.test(court[1])){
+      suivi.ref = court[1].toLowerCase(); delete suivi.utm_source; neuf = true;
+    }
     if (neuf) localStorage.setItem('institut_suivi', JSON.stringify({ t: Date.now(), v: suivi }));
   } catch(e){}
+
+  /* ---------- Compteur de visites (onglet Sources du CRM) ----------
+     Un identifiant au hasard gardé dans le navigateur, ni nom ni adresse IP.
+     Les robots et les essais en local ne comptent pas. */
+  (function(){
+    if (!SUPABASE_URL || navigator.webdriver || /Headless/.test(navigator.userAgent)) return;
+    if (/^(localhost|127\.)/.test(location.hostname)) return;
+    var id;
+    try { id = localStorage.getItem('visiteur'); if (!id){ id = uuid(); localStorage.setItem('visiteur', id); } } catch(e){ id = uuid(); }
+    fetch(SUPABASE_URL + '/rest/v1/rpc/visite_compter', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY },
+      body: JSON.stringify({ p_visiteur: id, p_origine: suivi.utm_source || suivi.ref || 'direct' })
+    }).catch(function(){});
+  })();
 
   /* ---------- Apparitions au défilement ---------- */
   var rv = $$('.rv');
