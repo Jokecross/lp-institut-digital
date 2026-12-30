@@ -5,9 +5,9 @@
 
 /* Le prix affiché partout (boutons, bloc prix, fenêtre, FAQ, barre mobile).
    Il doit être celui du plan Whop ci-dessous. */
-var PRIX = '19,99 €';
+var PRIX = '5 €';
 
-/* Paiement : plan Whop à 19,99 € (paiement unique ; 4,99 € du 22 au 24/12, revenu à 19,99 € : vérifié au checkout Whop le 25/12/2026).
+/* Paiement : plan Whop à 5 € (paiement unique ; 19,99 € au départ, 4,99 € du 22 au 24/12, 19,99 € du 25/12, 5,00 € vérifié au checkout Whop le 30/12/2026).
    L'ancien plan (plan_wi9MoNXWyeYN9) n'est plus utilisé (choix de Martin, 08/12).
    Vide = la fenêtre enregistre le lead puis affiche « paiement bientôt disponible ».
    Plan « Offre IA » du compte Whop ScaleX (fourni par Martin le 08/12). */
